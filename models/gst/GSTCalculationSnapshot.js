@@ -20,6 +20,7 @@ const gstCalculationSnapshotSchema = new mongoose.Schema({
     type: String,
     default: 'v1.0-2026',
   },
+  ratePercent: Number,
   totalEligibleOrders: {
     type: Number,
     default: 0,

@@ -50,9 +50,10 @@ class GSTOrderDataService {
   /**
    * Aggregate eligible orders and generate/update calculation snapshot
    */
-  static async calculatePeriodSnapshot(restaurantId = 'default_restaurant', period, actor) {
+  static async calculatePeriodSnapshot(restaurantId = 'default_restaurant', period, actor, savedProfile) {
     const { startDate, endDate } = this.getPeriodDateRange(period);
-    const profile = await GSTProfileService.getProfile(restaurantId);
+    const profile = savedProfile ?? await GSTProfileService.getProfile(restaurantId);
+    const ratePercent = this.getRatePercent(profile);
 
     // Eligible orders: payment successful or order delivered/confirmed, not cancelled
     const eligibleOrders = await Order.find({
@@ -77,8 +78,6 @@ class GSTOrderDataService {
       const discount = (order.discount || 0) + (order.couponDiscount || 0);
       const netTaxable = Math.max(0, subtotal - discount);
 
-      // Use profile tax rate (default 5%)
-      const ratePercent = profile.taxTreatment === '18_percent_with_itc' ? 18.0 : 5.0;
       const taxCalc = GSTTaxCalculationService.calculateTax(netTaxable, { 
         ratePercent, 
         isInterstate: false 
@@ -128,6 +127,7 @@ class GSTOrderDataService {
       period,
       financialYear,
       ruleVersion: 'v1.0-2026',
+      ratePercent,
       totalEligibleOrders: eligibleOrders.length,
       grossSales: GSTTaxCalculationService.toRupees(totalGrossSalesPaise),
       totalDiscounts: GSTTaxCalculationService.toRupees(totalDiscountPaise),
@@ -162,6 +162,18 @@ class GSTOrderDataService {
     });
 
     return snapshot;
+  }
+
+  static getRatePercent(profile) {
+    return profile.taxTreatment === '18_percent_with_itc' ? 18 : 5;
+  }
+
+  static async getDraftSnapshot(restaurantId, period, actor, profile) {
+    const snapshot = await this.getSnapshot(restaurantId, period);
+    if (snapshot?.ratePercent === this.getRatePercent(profile)) {
+      return snapshot;
+    }
+    return this.calculatePeriodSnapshot(restaurantId, period, actor, profile);
   }
 
   /**

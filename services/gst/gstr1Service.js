@@ -17,10 +17,7 @@ class GSTR1Service {
     }
 
     // Step 1: Fetch or calculate snapshot
-    let snapshot = await GSTOrderDataService.getSnapshot(restaurantId, period);
-    if (!snapshot) {
-      snapshot = await GSTOrderDataService.calculatePeriodSnapshot(restaurantId, period, actor);
-    }
+    const snapshot = await GSTOrderDataService.getDraftSnapshot(restaurantId, period, actor, profile);
 
     // Increment version if a draft already exists for this period
     const existingDraft = await GSTReturnDraft.findOne({
@@ -37,7 +34,7 @@ class GSTR1Service {
       sply_ty: 'INTRA',
       pos: profile.stateCode,
       typ: 'OE', // Other than E-commerce
-      rt: profile.taxTreatment === '18_percent_with_itc' ? 18.0 : 5.0,
+      rt: snapshot.ratePercent,
       txval: snapshot.taxableTurnover,
       camt: snapshot.cgst,
       samt: snapshot.sgst,

@@ -17,10 +17,7 @@ class GSTR3BService {
     }
 
     // Step 1: Get sales snapshot
-    let snapshot = await GSTOrderDataService.getSnapshot(restaurantId, period);
-    if (!snapshot) {
-      snapshot = await GSTOrderDataService.calculatePeriodSnapshot(restaurantId, period, actor);
-    }
+    const snapshot = await GSTOrderDataService.getDraftSnapshot(restaurantId, period, actor, profile);
 
     // Step 2: Get reconciliation summary for ITC & inward supplies
     const reconSummary = await GSTReconciliationService.getReconciliationSummary(restaurantId, period, snapshot);

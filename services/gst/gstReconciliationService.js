@@ -10,27 +10,32 @@ class GSTReconciliationService {
   static async addItem(restaurantId = 'default_restaurant', itemData, actor) {
     const profile = await GSTProfileService.getProfile(restaurantId);
 
-    // If restaurant is standalone @ 5%, statutory restriction applies on ITC
-    if (profile.taxTreatment === '5_percent_no_itc' && itemData.itcEligibility === 'eligible') {
-      itemData.itcEligibility = 'ineligible';
-      itemData.notes = (itemData.notes ? itemData.notes + ' | ' : '') + 
-        'ITC automatically marked ineligible: Standalone restaurant operating under 5% GST rate cannot claim ITC (CBIC Notification 11/2017).';
-    }
-
+    const partyGstin = (itemData.partyGstin || '').trim().toUpperCase();
+    const hasInputTax = ['cgst', 'sgst', 'igst'].some(field => Number(itemData[field]) > 0);
+    const isEligible = profile.isGstRegistered
+      && profile.taxTreatment === '18_percent_with_itc'
+      && profile.itcEligible
+      && itemData.type === 'purchase_invoice'
+      && hasInputTax
+      && GSTProfileService.validateGstin(partyGstin).valid;
+    const requestedStatus = itemData.itcEligibility;
+    const itcEligibility = isEligible
+      ? requestedStatus || 'eligible'
+      : requestedStatus === 'blocked_sec_17_5' ? requestedStatus : 'ineligible';
     const item = new GSTReconciliationItem({
       restaurantId,
       period: itemData.period,
       type: itemData.type,
       referenceNumber: itemData.referenceNumber,
       referenceDate: itemData.referenceDate || new Date(),
-      partyGstin: itemData.partyGstin || '',
+      partyGstin,
       partyName: itemData.partyName || '',
       taxableValue: Number(itemData.taxableValue) || 0,
       cgst: Number(itemData.cgst) || 0,
       sgst: Number(itemData.sgst) || 0,
       igst: Number(itemData.igst) || 0,
       totalAmount: Number(itemData.totalAmount) || 0,
-      itcEligibility: itemData.itcEligibility || 'ineligible',
+      itcEligibility,
       reconciliationStatus: itemData.reconciliationStatus || 'reconciled',
       notes: itemData.notes || '',
       addedBy: actor?.id || actor?.userId,
